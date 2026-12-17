@@ -1,6 +1,12 @@
+import re
 import subprocess
 import shutil
-import os
+
+# Ligne du PLAY RECAP, ex. "web01 : ok=2 changed=0 unreachable=0 failed=0 skipped=0"
+RECAP_RE = re.compile(
+    r"^(?P<host>\S+)\s*:\s*ok=\d+\s+changed=\d+\s+"
+    r"unreachable=(?P<unreachable>\d+)\s+failed=(?P<failed>\d+)"
+)
 
 
 def run_playbook(playbook_path, inventory_path, job_id, socketio):
@@ -54,9 +60,24 @@ def run_playbook(playbook_path, inventory_path, job_id, socketio):
         return False, logs
 
 
+def parse_recap(line):
+    """Retourne (hôte, nb injoignable, nb échecs) pour une ligne du PLAY RECAP, sinon None."""
+    match = RECAP_RE.match(line.strip())
+    if not match:
+        return None
+    return match.group("host"), int(match.group("unreachable")), int(match.group("failed"))
+
+
 def classify_log_line(line):
+    # Le récapitulatif contient toujours "unreachable=" et "failed=" :
+    # il n'est en erreur que si l'un des deux compteurs est supérieur à 0.
+    recap = parse_recap(line)
+    if recap:
+        _, unreachable, failed = recap
+        return "error" if unreachable or failed else "success"
+
     line_lower = line.lower()
-    if any(w in line_lower for w in ["failed", "error", "fatal", "unreachable"]):
+    if any(w in line_lower for w in ["failed!", "fatal:", "failed:", "unreachable!", "error"]):
         return "error"
     elif any(w in line_lower for w in ["ok:", "changed:", "✅"]):
         return "success"

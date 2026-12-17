@@ -37,4 +37,3 @@ jobs:
           python-version: "3.11"
       - run: pip install -r backend/requirements.txt pytest pytest-flask
       - run: cd backend && python -m pytest tests/ -v
-        continue-on-error: true

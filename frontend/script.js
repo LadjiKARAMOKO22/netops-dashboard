@@ -1,4 +1,8 @@
-const API_BASE = "http://localhost:5000";
+// Le backend Flask sert aussi cette page : on appelle la même adresse.
+// En ouvrant index.html directement (file://), on vise le port par défaut.
+const API_BASE = window.location.protocol.startsWith("http")
+  ? window.location.origin
+  : "http://localhost:5000";
 
 const DEMO_PLAYBOOKS = [
   { name: "ping.yml",       description: "Test de connectivité de toutes les machines" },
@@ -77,7 +81,7 @@ function connectWebSocket() {
       if (btn) btn.disabled = false;
       if (btnText) btnText.textContent = "▶ Lancer";
       loadHistory();
-      updateStats();
+      loadInventory();
     });
   } catch (e) {
     isDemo = true;
@@ -248,12 +252,15 @@ function displayInventory(machines) {
     return;
   }
   tbody.innerHTML = machines.map(function (m) {
+    const status = m.reachable === true  ? '<span class="badge badge-success">● Joignable</span>'
+                 : m.reachable === false ? '<span class="badge badge-error">● Injoignable</span>'
+                 : '<span class="badge badge-unknown" title="Lance un playbook pour vérifier">Non vérifié</span>';
     return `<tr>
       <td class="mono">${m.name}</td>
       <td class="mono">${m.ansible_host || "—"}</td>
       <td><span class="badge badge-unknown">${m.group || "—"}</span></td>
       <td class="mono">${m.ansible_user || "ubuntu"}</td>
-      <td><span class="badge badge-success">● En ligne</span></td>
+      <td>${status}</td>
     </tr>`;
   }).join("");
   const statEl = document.getElementById("statMachines");
@@ -268,6 +275,8 @@ function loadHistory() {
 }
 
 function displayHistory(history) {
+  jobsHistory = history;
+  updateStats();
   const tbody = document.getElementById("historyBody");
   if (!tbody) return;
   if (!history.length) {
